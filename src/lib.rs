@@ -73,7 +73,7 @@
 
 #![no_std]
 #![forbid(unsafe_code)]
-
+#![doc = include_str!("../README.md")]
 /// Compile-time capacity caps. A [`Profile`] may budget less, never more.
 pub const STACK_CAP: usize = 256;
 /// See [`STACK_CAP`].

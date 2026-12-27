@@ -88,6 +88,17 @@ Examples per profile: `cargo run --example mini|std|edge|thor`, and
 - No hash-chain certificates (v3): `Outcome::checksum` is the
   deterministic fingerprint; signing it is a host concern.
 
+## References
+
+- Design record: [synergy-brainstorming
+  COMBINATIONS.md #4](https://github.com/SuperInstance/synergy-brainstorming/blob/main/COMBINATIONS.md);
+  parity against the nine original FLUX crates is pinned in `tests/parity.rs`.
+- Kozen, D. (1997). *Automata and Computability.* Springer. (Stack machines
+  and step semantics.)
+- The fuel ledger follows the resource-accounting pattern of metering:
+  every step charges a conserved budget, so non-termination is an auditable
+  budget exhaustion, not a hang.
+
 ## License
 
 MIT
