@@ -2,6 +2,8 @@
 
 **One FLUX machine. mini / std / edge / thor are resource profiles of it, not separate VMs.**
 
+## Why it exists
+
 The FLUX family grew one crate per target — `flux-isa-mini` (21 opcodes,
 `no_std`, Cortex-M), `flux-isa-std` (embedded Linux, jump/call/ret),
 `flux-isa-edge` (34 opcodes, async + networking), `flux-isa-thor`
@@ -25,6 +27,24 @@ This is reinvention #4 from
 not a facade over the nine crates, but the one core they were circling.
 The originals stay published and untouched; they become parity tests
 and history. (Note: `flux-algebra` is music PLR algebra, not this VM.)
+
+## Theory
+
+The machine state is a stack of `f64` (capacity `STACK_CAP = 256`),
+memory cells (`CELL_CAP = 256`), a call stack (`CALL_CAP = 64`), and
+recorded outputs (`OUTPUT_CAP = 64`); a `Profile` caps each of these
+below the compiled maxima and adds a fuel budget (MINI 4,096; STD
+1,000,000; EDGE 10,000,000; THOR 100,000,000). Every executed
+instruction charges fuel, so `fuel_used + fuel_remaining == profile.fuel`
+at every observable point, and a program that does not halt ends in a
+budget-exhaustion `Error`, not a hang. Determinism: the step function
+reads no clock, no randomness, and no host state, so the same program
+and inputs under two profiles that both admit it produce bit-identical
+stacks, violations, and checksums — the cross-profile invariant pinned
+in `tests/textbook_invariants.rs`. NaN is never silently truthy:
+`ASSERT` fails on NaN/0, comparisons propagate NaN, `VALIDATE`/
+`TOLERANCE` count violations, branching on NaN is an `Error`. A run
+succeeds only by reaching `HALT`; falling off the end is an error.
 
 ## The design
 
@@ -55,7 +75,7 @@ and history. (Note: `flux-algebra` is music PLR algebra, not this VM.)
 
 ```toml
 [dependencies]
-flux-vm-core = "0.1"
+flux-vm-core = "0.1.5"
 ```
 
 ```rust
@@ -74,6 +94,29 @@ assert_eq!(out.violations, 0);
 Examples per profile: `cargo run --example mini|std|edge|thor`, and
 `cargo run --release --example bench` for the proving-ground numbers
 (see [PROVING.md](PROVING.md)).
+
+## API guide
+
+`run(program: &[Instr], inputs: &[f64], profile: Profile) ->
+Result<Outcome, Error>` is the entry point; `Outcome` exposes
+`violations`, `effects`, `steps`, `fuel_used`, the final stack and
+outputs, and a deterministic `checksum`. `Instr::push(x)` /
+`Instr::op(Op)` build programs; `encode_program` / `decode_program`
+convert to and from the wire form into caller buffers, returning
+`Error` on truncation or unknown opcodes rather than panicking.
+`Profile::MINI / STD / EDGE / THOR` are the budgets; opcode tiers are
+compile-time features (`mini`/`std`/`edge`/`thor`). All failures are
+the named `Error` enum; the library is `#![no_std]`, allocation-free,
+and contains no `unwrap` in library paths.
+
+## Honest limitations
+
+- Batch ops are CPU semantics; there is no GPU backend, and one must
+  reproduce these results bit-for-bit to claim compatibility.
+- Host effects (`EMIT`/`SYNC`) are recorded, never performed.
+- Stack/cell/call/output capacities are compile-time constants;
+  profiles can only lower them.
+- `f64` stack: integer programs above 2^53 lose exactness, by design.
 
 ## What this deliberately is not
 
