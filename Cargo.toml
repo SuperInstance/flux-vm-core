@@ -1,0 +1,28 @@
+[package]
+name = "flux-vm-core"
+version = "0.1.0"
+edition = "2021"
+authors = ["Casey Digennaro <casey@superinstance.com>"]
+description = "One FLUX constraint VM: mini/std/edge/thor are resource profiles of a single step function, not separate machines"
+license = "MIT"
+repository = "https://github.com/SuperInstance/flux-vm-core"
+keywords = ["flux", "vm", "constraint", "no-std", "bytecode"]
+categories = ["embedded", "no-std", "algorithms"]
+readme = "README.md"
+
+# Zero dependencies. The core is always #![no_std] and allocation-free,
+# whichever profile features are selected: a profile is a budget, not a fork.
+[dependencies]
+
+[features]
+default = ["mini", "std", "edge", "thor"]
+# Each feature compiles in that profile's opcode tier and may set
+# DEFAULT_PROFILE. Building with only `mini` yields a VM that refuses
+# control-flow / IO / batch opcodes at the capability gate.
+mini = []
+std = ["mini"]
+edge = ["std"]
+thor = ["edge"]
+
+[profile.release]
+opt-level = 3

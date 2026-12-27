@@ -1,0 +1,93 @@
+# flux-vm-core
+
+**One FLUX machine. mini / std / edge / thor are resource profiles of it, not separate VMs.**
+
+The FLUX family grew one crate per target — `flux-isa-mini` (21 opcodes,
+`no_std`, Cortex-M), `flux-isa-std` (embedded Linux, jump/call/ret),
+`flux-isa-edge` (34 opcodes, async + networking), `flux-isa-thor`
+(batch/GPU-flavoured), `flux-vm-v3` (58 opcodes, hash-chained checks), a
+Python register machine (`flux-isa`, 153 assigned slots) — plus
+`cocapn-glue-core`, whose job was "unifying all FLUX ISA packages". The
+glue crate's existence is the tell. The pieces even disagree on opcode
+numbers: `ADD` is `0x01` in mini, `0x10` in edge/std/thor, `0x09` in v3.
+
+Each piece asks *how does it run on my target?* The unasked question,
+in the negative space between them: **what is the constraint semantics,
+such that targets are just resource profiles of one machine?**
+
+```text
+state' = step(state, opcode)        under a per-profile budget
+fuel_used + fuel_remaining = budget (conserved, auditable)
+```
+
+This is reinvention #4 from
+[synergy-brainstorming/COMBINATIONS.md](https://github.com/SuperInstance/synergy-brainstorming/blob/main/COMBINATIONS.md):
+not a facade over the nine crates, but the one core they were circling.
+The originals stay published and untouched; they become parity tests
+and history. (Note: `flux-algebra` is music PLR algebra, not this VM.)
+
+## The design
+
+- **One opcode table, one step function.** 50 opcodes, grouped numbering
+  (the std/thor majority dialect). Stack of `f64`, constraint-first —
+  the semantics every original shares.
+- **Profiles are data.** `Profile::MINI / STD / EDGE / THOR` = a
+  capability tier + budgets (stack depth, memory cells, fuel, call
+  depth, outputs). Tiers gate what actually differs per target —
+  control flow, IO, host effects, batch width — not arithmetic.
+  A program admitted by two profiles produces **bit-identical**
+  results on both (asserted by checksum in the parity tests).
+- **Fuel is conserved.** Every instruction (batch ops per element)
+  charges the budget; `fuel_used + fuel_remaining == profile.fuel`
+  always. This replaces mini's structural bound and std's
+  `max_instructions` counter with one auditable ledger.
+- **NaN never passes** (flux-isa-edge's contract): `ASSERT` fails on
+  NaN/0, comparisons and logic propagate NaN, `VALIDATE`/`TOLERANCE`
+  push 0 and count a violation, branching on NaN errors. Division by
+  zero, bad jumps/cells, stack over/underflow are errors — no silent
+  skips anywhere. A run passes only by reaching `HALT`.
+- **`#![no_std]`, zero dependencies, allocation-free** in every
+  configuration. The `std` *profile* is a budget, not the std library.
+  Cargo features `mini`/`std`/`edge`/`thor` compile in opcode tiers;
+  a mini-only build refuses control-flow opcodes at the gate.
+
+## Use
+
+```toml
+[dependencies]
+flux-vm-core = "0.1"
+```
+
+```rust
+use flux_vm_core::{run, Instr, Op, Profile};
+
+// 40 + 2, checked against [0, 100] — identical on all four profiles.
+let program = [
+    Instr::push(40.0), Instr::push(2.0), Instr::op(Op::Add),
+    Instr::push(0.0), Instr::push(100.0), Instr::op(Op::Validate),
+    Instr::op(Op::Assert), Instr::op(Op::Halt),
+];
+let out = run(&program, &[], Profile::MINI).unwrap();
+assert_eq!(out.violations, 0);
+```
+
+Examples per profile: `cargo run --example mini|std|edge|thor`, and
+`cargo run --release --example bench` for the proving-ground numbers
+(see [PROVING.md](PROVING.md)).
+
+## What this deliberately is not
+
+- No networking/async/HTTP (edge's axum server, PLATO sync): the VM
+  *records* host effects (`EMIT`/`SYNC`); performing them is the
+  host's job. Effects in the step function would break determinism.
+- No GPU path (thor's was a CPU fallback with simulated timing): batch
+  ops are CPU semantics; a GPU backend must reproduce them bit-for-bit.
+- No register machine (the Python `flux-isa`): stack won — one
+  canonical state, smaller proofs (flux-vm-v3's argument). The
+  register machine's 40+2=42 is a parity test here.
+- No hash-chain certificates (v3): `Outcome::checksum` is the
+  deterministic fingerprint; signing it is a host concern.
+
+## License
+
+MIT
