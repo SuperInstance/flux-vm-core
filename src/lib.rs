@@ -961,3 +961,10 @@ pub fn run(program: &[Instr], inputs: &[f64], profile: Profile) -> Result<Outcom
         }
     }
 }
+
+impl Outcome {
+    /// Lego stud: recorded constraint violations as a scalar error.
+    pub fn max_constraint_error(&self) -> f64 {
+        self.violations as f64
+    }
+}
