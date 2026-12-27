@@ -99,6 +99,22 @@ Examples per profile: `cargo run --example mini|std|edge|thor`, and
   every step charges a conserved budget, so non-termination is an auditable
   budget exhaustion, not a hang.
 
+## Not this? Look next
+
+- Need music PLR algebra? That is `flux-algebra`, a different crate with a colliding prefix — this is the FLUX constraint VM (stack of f64, 50 opcodes, profiles MINI/STD/EDGE/THOR as data).
+- Need networking/async/host effects performed? The VM *records* host effects (`EMIT`/`SYNC`); performing them is the host's job, by determinism design. No GPU path, no register machine, no hash-chain certificates — `Outcome::checksum` is a fingerprint, signing is a host concern.
+- Need general-purpose scripting? Constraint-first stack semantics with fuel budgets is the contract: `run(program: &[Instr], inputs: &[f64], profile: Profile) -> Result<Outcome, Error>`; budget exhaustion is an auditable `Error`, not a hang.
+
+## Goes with
+
+Recipe: program as `&[Instr]` → `encode_program`/`decode_program` for wire form → `run` under a `Profile` → audit fuel with [conservation-core](https://github.com/SuperInstance/conservation-core) (fuel_used + fuel_remaining = budget) → store outcomes as tiles via [plato-tile-core](https://github.com/SuperInstance/plato-tile-core) pipeline stages. Opcode numbering is the std/thor majority dialect; mini/v3 numbers differ (ADD 0x01/0x09 vs 0x10) — translate at the boundary, never assume.
+
+## Help improve / expand
+
+- New opcode: state stack effect, fuel cost, and profile availability; done when parity tests against the original FLUX crates still pass and encode/decode round-trips.
+- GPU backend must reproduce CPU semantics bit-for-bit — checksum equality is the acceptance test.
+- A program whose fuel accounting does not conserve falsifies the ledger claim — submit program + profile.
+
 ## License
 
 MIT
