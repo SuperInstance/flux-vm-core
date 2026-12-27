@@ -338,6 +338,8 @@ pub fn encode_program(program: &[Instr], out: &mut [u8]) -> Result<usize, Error>
 
 /// Decode a whole program into `out`; returns instruction count.
 pub fn decode_program(bytes: &[u8], out: &mut [Instr]) -> Result<usize, Error> {
+    // `is_multiple_of` would silently raise the effective MSRV to 1.87.
+    #[allow(clippy::manual_is_multiple_of)]
     if bytes.len() % Instr::ENCODED_LEN != 0 {
         return Err(Error::TruncatedBytecode);
     }

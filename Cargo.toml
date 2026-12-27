@@ -1,11 +1,12 @@
 [package]
 name = "flux-vm-core"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 authors = ["Casey Digennaro <casey@superinstance.com>"]
 description = "One FLUX constraint VM: mini/std/edge/thor are resource profiles of a single step function, not separate machines"
 license = "MIT"
 repository = "https://github.com/SuperInstance/flux-vm-core"
+documentation = "https://docs.rs/flux-vm-core"
 keywords = ["flux", "vm", "constraint", "no-std", "bytecode"]
 categories = ["embedded", "no-std", "algorithms"]
 readme = "README.md"

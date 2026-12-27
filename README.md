@@ -91,3 +91,8 @@ Examples per profile: `cargo run --example mini|std|edge|thor`, and
 ## License
 
 MIT
+
+## Related
+
+- [conservation-core](https://github.com/SuperInstance/conservation-core) — sibling core from the same reinvention programme: budgets and drift
+- [plato-tile-core](https://github.com/SuperInstance/plato-tile-core) — sibling core: pipeline stages as a conserved lifecycle
